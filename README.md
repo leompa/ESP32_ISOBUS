@@ -1,6 +1,11 @@
 🚜 ESP32 ISOBUS RPM Counter
 
-Proyecto basado en ESP32 (ESP-IDF) para la lectura y cálculo de RPM a partir de sensores digitales, pensado para integrarse con sistemas ISOBUS / AgOpenGPS mediante comunicación UDP.
+Proyecto basado en ESP32 (ESP-IDF) para la lectura y cálculo de RPM a partir de sensores digitales, pensado para integrarse con sistemas ISOBUS
+
+<img width="687" height="511" alt="image" src="https://github.com/user-attachments/assets/fe628898-d474-4b90-9f44-2182e7758ef5" />
+
+<img width="591" height="493" alt="image" src="https://github.com/user-attachments/assets/32e37fb6-7f2b-43fb-876b-2eac5e6b5aac" />
+
 
 📌 Descripción
 
@@ -18,24 +23,27 @@ Está diseñado para trabajar con múltiples sensores en paralelo.
 Soporte para múltiples entradas (ej: 4 sensores)
 Detección por cambio de estado (ANYEDGE)
 Cálculo de tiempo entre pulsos usando esp_timer
-Comunicación UDP (broadcast o IP dinámica)
-Posibilidad de auto-detección de IP cliente (ej: handshake con AgOpenGPS)
-Preparado para watchdog (detección de caída de conexión)
+
 🧰 Hardware requerido
 ESP32 (ej: esp32dev)
 Sensores de pulso (Hall, inductivo, encoder, etc.)
 Fuente de alimentación estable
-Red WiFi disponible
+
 🔌 Conexiones
 
 Ejemplo de pines utilizados:
 
-#define NUM_SENSORS 4
+ #define rele1     GPIO_NUM_14
+ #define rele2     GPIO_NUM_12
+ #define rele3     GPIO_NUM_13
+ #define rele4     GPIO_NUM_15
 
-GPIO_NUM_27
-GPIO_NUM_26
-GPIO_NUM_25
-GPIO_NUM_33
+ #define led_rojo   GPIO_NUM_22
+ #define led_verde  GPIO_NUM_23
+ #define led_azul   GPIO_NUM_21
+
+Sensor de pulsacion para indicar si no
+ #define SENSOR34 GPIO_NUM_34
 
 Cada pin recibe una señal digital (HIGH/LOW) del sensor.
 
@@ -54,19 +62,6 @@ IP específica (detectada automáticamente)
 
 Ejemplo de flujo:
 
-Se recibe mensaje "hello" desde AgOpenGPS
-Se guarda la IP origen
-Se envían datos directamente a esa IP
-📁 Estructura del proyecto
-├── src/
-│   ├── main.cpp
-│   ├── rpm_counter.cpp
-│   └── vt_application.cpp
-├── include/
-│   └── rpm_counter.hpp
-├── platformio.ini
-🚀 Compilación
-
 Usando PlatformIO:
 
 pio run
@@ -78,13 +73,7 @@ pio run --target upload
 Monitor serie:
 
 pio device monitor
-🧪 Configuración WiFi
 
-Se utiliza WiFiManager, por lo que:
-
-El ESP32 crea un AP si no tiene credenciales
-Te conectás desde el celular/PC
-Configurás la red
 🔄 Mejoras futuras
  Filtro de ruido en señales (debounce)
  Promedio de RPM
