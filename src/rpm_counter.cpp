@@ -72,7 +72,7 @@ static void IRAM_ATTR isr4(void* arg)
 {
     uint64_t now = esp_timer_get_time();
   // Anti-ruido: ignorar pulsos más rápidos que ~6000-8000 RPM
-    if (now - last_pulse_time[3] < MIN_PULSE_US) {  
+    if (now - last_pulse_time[4] < MIN_PULSE_US) {  
         return;
     }
     prev_pulse_time[4] = last_pulse_time[4];
