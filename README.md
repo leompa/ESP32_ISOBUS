@@ -74,6 +74,27 @@ Monitor serie:
 
 pio device monitor
 
+## Implemento virtual
+
+El mismo programa en la PC, sin hardware: usa los fuentes del firmware con sensores simulados y aparece en una terminal ISOBUS.
+
+1. Abrir un hub, por ejemplo [can-tcp-hub](https://github.com/gunicsba/can-tcp-hub/releases)
+2. Abrir [AgIsoVirtualTerminal](https://github.com/Open-Agriculture/AgIsoVirtualTerminal/releases) y elegir Proemion CANlink, dirección 127.0.0.1
+3. Abrir `VirtualRpmCounter.exe`, está en los releases
+
+En su ventana se escriben comandos: `rpm 2 0` detiene el eje 2, `rpm 2 280` lo pone en marcha, `sensor 1` activa el sensor del GPIO 34.
+
+Compilar: `cmake -S host -B build-host` y `cmake --build build-host --config Release`
+
+## Releases
+
+Un tag `v*` compila todo en GitHub y publica un release con el firmware y el implemento virtual. El texto del release dice con qué commit de AgIsoStack++ se compiló.
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 🔄 Mejoras futuras
  Filtro de ruido en señales (debounce)
  Promedio de RPM

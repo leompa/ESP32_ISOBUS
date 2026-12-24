@@ -33,8 +33,12 @@ SeederVtApplication::SeederVtApplication(std::shared_ptr<isobus::PartneredContro
 	alarms[AlarmType::SensorActive] = Alarm(5000); // 30 seconds, TC can take a while to connect
 }
 
+#ifdef ESP_PLATFORM
 extern "C" const uint8_t object_pool_start[] asm("_binary_object_pool_iop_start");
 extern "C" const uint8_t object_pool_end[] asm("_binary_object_pool_iop_end");
+#else
+#include "object_pool_data.hpp" // el implemento virtual, ver host/
+#endif
 
 bool SeederVtApplication::initialize()
 {

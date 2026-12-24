@@ -1,0 +1,98 @@
+name: Build
+
+# Compila el firmware y el implemento virtual. Con un tag v* (por ejemplo v0.1.0) publica ademas un release.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    name: Version de AgIsoStack++
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.main.outputs.commit }}
+    steps:
+      # El proyecto usa la ultima version. Se averigua una sola vez, para que las dos compilaciones usen la misma.
+      - id: main
+        run: |
+          commit=$(git ls-remote https://github.com/Open-Agriculture/AgIsoStack-plus-plus.git refs/heads/main | cut -f1)
+          test -n "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "AgIsoStack++ $commit" >> "$GITHUB_STEP_SUMMARY"
+
+  firmware:
+    name: Firmware ESP32
+    needs: stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STACK: ${{ needs.stack.outputs.commit }}
+      # ESP-IDF 5.5. Con espressif32 9.0.0 (ESP-IDF 6.1) AgIsoStack++ todavia no compila.
+      PLATFORM: espressif32@6.12.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'platformio==6.1.18'
+      - name: Compilar
+        run: |
+          sed -i "s|AgIsoStack-plus-plus\.git.*|AgIsoStack-plus-plus.git#$STACK|" platformio.ini
+          sed -i "s|^platform = espressif32[[:space:]]*$|platform = $PLATFORM|" platformio.ini
+          grep -q "^platform = $PLATFORM" platformio.ini
+          pio run -e esp32dev
+          test "$(git -C .pio/libdeps/esp32dev/AgIsoStack* rev-parse HEAD)" = "$STACK"
+      - name: Un solo archivo para grabar desde 0x0
+        run: |
+          cd .pio/build/esp32dev
+          python -m pip install 'esptool==4.8.1'
+          python -m esptool --chip esp32 merge_bin -o ESP32_ISOBUS-esp32dev.bin 0x1000 bootloader.bin 0x8000 partitions.bin 0x10000 firmware.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESP32_ISOBUS-esp32dev
+          path: .pio/build/esp32dev/ESP32_ISOBUS-esp32dev.bin
+          if-no-files-found: error
+
+  virtual:
+    name: Implemento virtual (Windows)
+    needs: stack
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S host -B build-host -Wno-dev -DSTACK_VERSION=${{ needs.stack.outputs.commit }}
+      - run: cmake --build build-host --config Release --parallel 4
+      - run: ctest --test-dir build-host -C Release -R virtual_implement --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VirtualRpmCounter-windows
+          path: build-host/Release/VirtualRpmCounter.exe
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [stack, firmware, virtual]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STACK: ${{ needs.stack.outputs.commit }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publicar
+        run: |
+          {
+            echo "**Compilado con AgIsoStack++** [\`${STACK:0:7}\`](https://github.com/Open-Agriculture/AgIsoStack-plus-plus/commit/$STACK)"
+            echo
+            echo "- \`ESP32_ISOBUS-esp32dev.bin\`: el firmware completo para la placa esp32dev, se graba desde la direccion 0x0: \`esptool.py --chip esp32 write_flash 0x0 ESP32_ISOBUS-esp32dev.bin\`"
+            echo "- \`VirtualRpmCounter.exe\`: el implemento virtual para Windows, sin hardware. Ver el [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#implemento-virtual)"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" ESP32_ISOBUS-esp32dev.bin VirtualRpmCounter.exe -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --notes-file notes.md
